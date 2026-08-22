@@ -35,6 +35,35 @@ TODO:
 add tag for VERSION when PR
 graph display (master, hfx_x, release, dev, tsk_x)
 '''
+def _github_repo_name(value):
+    if not isinstance(value, str):
+        return value
+    name = value.strip()
+    if not name:
+        return value
+    if name.startswith('git@github.com:'):
+        name = name[len('git@github.com:'):]
+    elif 'github.com/' in name:
+        name = name.split('github.com/', 1)[1]
+    if name.endswith('.git'):
+        name = name[:-4]
+    return name.strip('/')
+
+_OriginalGitHubAPI = github_api.GitHubAPI
+_OriginalGitHubAPIInit = _OriginalGitHubAPI.__init__
+
+def _github_api_init(self, *args, **kwargs):
+    _OriginalGitHubAPIInit(self, *args, **kwargs)
+    if not hasattr(self, 'repo'):
+        self.repo = None
+
+_OriginalGitHubAPI.__init__ = _github_api_init
+
+if hasattr(_OriginalGitHubAPI, 'get_repo'):
+    _OriginalGitHubAPIGetRepo = _OriginalGitHubAPI.get_repo
+    def _github_api_get_repo(self, repo_name, *args, **kwargs):
+        return _OriginalGitHubAPIGetRepo(self, _github_repo_name(repo_name), *args, **kwargs)
+    _OriginalGitHubAPI.get_repo = _github_api_get_repo
 
 def main():
     cc = config.conf('.git_talk.ini')
@@ -44,7 +73,7 @@ def main():
         cutie.cprint('blank', '')
         git_api = cutie.get_input(cc.value('git-talk', 'git_api_message'))
         if not git_api:
-            git_api = 'https://github.com.au/api/v3'
+            git_api = 'https://api.github.com'
         cutie.cprint('alarm', cc.value('git-talk', 'token_help_message'))
         cutie.cprint('', '')
         token = cutie.get_input(cc.value('git-talk', 'token_message'))
